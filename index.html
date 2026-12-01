@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📚 图书馆智能助理</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        /* ================= 基础样式 ================= */
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+        body { background-color: #f3f4f6; height: 100vh; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+        
+        /* ================= 欢迎页 (Landing Page) ================= */
+        #landing-page {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(135deg, #1e293b 0%, #3b82f6 100%);
+            display: flex; justify-content: center; align-items: center; z-index: 100;
+            transition: opacity 0.5s ease;
+        }
+        .landing-card {
+            background: rgba(255, 255, 255, 0.95); padding: 40px 60px; border-radius: 20px;
+            text-align: center; box-shadow: 0 20px 40px rgba(0,0,0,0.2); backdrop-filter: blur(10px);
+        }
+        .landing-card h1 { color: #1e293b; font-size: 2rem; margin-bottom: 10px; }
+        .landing-card p { color: #64748b; margin-bottom: 30px; }
+        .enter-btn {
+            background: #3b82f6; color: white; border: none; padding: 15px 40px;
+            font-size: 1.1rem; border-radius: 30px; cursor: pointer; font-weight: bold;
+            transition: 0.3s; box-shadow: 0 4px 15px rgba(59, 130, 246, 0.4);
+        }
+        .enter-btn:hover { background: #2563eb; transform: translateY(-2px); }
+
+        /* ================= 主应用布局 ================= */
+        .app-container {
+            width: 100%; max-width: 1200px; height: 90vh; display: flex;
+            background: #fff; border-radius: 16px; overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1); display: none; /* 默认隐藏，点击后显示 */
+        }
+        
+        /* 左侧书架 */
+        .sidebar { width: 300px; background: #f8fafc; border-right: 1px solid #e2e8f0; display: flex; flex-direction: column; }
+        .sidebar-header { padding: 20px; font-size: 1.1rem; font-weight: bold; color: #1e293b; border-bottom: 1px solid #e2e8f0; }
+        .book-list { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 12px; }
+        .book-card { display: flex; gap: 12px; background: #fff; padding: 10px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); cursor: pointer; transition: 0.2s; border: 1px solid transparent;}
+        .book-card:hover { transform: translateY(-2px); box-shadow: 0 4px 6px rgba(0,0,0,0.1); border-color: #3b82f6; }
+        .book-card img { width: 50px; height: 70px; object-fit: cover; border-radius: 4px; background: #e2e8f0; }
+        .book-info { display: flex; flex-direction: column; justify-content: center; }
+        .book-title { font-weight: bold; font-size: 0.95rem; color: #1e293b; margin-bottom: 4px; }
+        .book-author { font-size: 0.8rem; color: #64748b; }
+        .book-status { font-size: 0.75rem; margin-top: 4px; padding: 2px 6px; border-radius: 10px; display: inline-block; width: max-content;}
+        .status-green { background: #dcfce7; color: #166534; }
+        .status-red { background: #fee2e2; color: #991b1b; }
+
+        /* 右侧聊天区 */
+        .chat-container { flex: 1; display: flex; flex-direction: column; background: #fff; position: relative;}
+        .header { background: #fff; color: #1e293b; padding: 20px; text-align: center; font-size: 1.1rem; font-weight: bold; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;}
+        .reset-btn { background: transparent; border: 1px solid #cbd5e1; color: #64748b; padding: 5px 12px; border-radius: 6px; cursor: pointer; font-size: 0.8rem;}
+        .reset-btn:hover { background: #f1f5f9; }
+        
+        .chat-box { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; }
+        
+        /* 消息气泡 */
+        .message { display: flex; align-items: flex-start; gap: 10px; max-width: 85%; }
+        .avatar { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; flex-shrink: 0; }
+        .message.user { align-self: flex-end; flex-direction: row-reverse; }
+        .message.user .avatar { background: #3b82f6; color: white; }
+        .message.user .bubble { background: #3b82f6; color: white; border-radius: 15px 0 15px 15px; }
+        .message.ai .avatar { background: #e2e8f0; }
+        .message.ai .bubble { background: #f1f5f9; color: #1e293b; border-radius: 0 15px 15px 15px; line-height: 1.6;}
+        .bubble { padding: 12px 16px; font-size: 0.95rem; word-wrap: break-word; box-shadow: 0 1px 2px rgba(0,0,0,0.05);}
+        .bubble img { max-width: 120px; border-radius: 8px; margin-top: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.2); display: block; }
+        .bubble h3 { margin-bottom: 8px; color: #0f172a; font-size: 1.1rem;}
+        .bubble ul { padding-left: 20px; margin-top: 8px; margin-bottom: 8px;}
+        .bubble p { margin-bottom: 5px; }
+
+        /* 打字机光标 */
+        .typing-cursor { display: inline-block; width: 2px; height: 1em; background: #3b82f6; animation: blink 1s step-end infinite; vertical-align: text-bottom;}
+        @keyframes blink { 50% { opacity: 0; } }
+
+        /* 快捷提问区 */
+        .quick-prompts { padding: 0 20px 10px 20px; display: flex; gap: 10px; overflow-x: auto; }
+        .prompt-chip { background: #f1f5f9; border: 1px solid #e2e8f0; color: #475569; padding: 6px 12px; border-radius: 20px; font-size: 0.85rem; cursor: pointer; white-space: nowrap; transition: 0.2s;}
+        .prompt-chip:hover { background: #e2e8f0; color: #1e293b; }
+
+        /* 输入区 */
+        .input-area { padding: 15px 20px; background: #fff; border-top: 1px solid #e2e8f0; display: flex; gap: 10px; }
+        input { flex: 1; padding: 14px 20px; border: 1px solid #cbd5e1; border-radius: 24px; outline: none; font-size: 1rem; transition: 0.2s;}
+        input:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+        button.send-btn { background: #3b82f6; color: white; border: none; padding: 0 24px; border-radius: 24px; cursor: pointer; font-size: 1rem; font-weight: bold; transition: 0.2s;}
+        button.send-btn:hover { background: #2563eb; }
+        button.send-btn:disabled { background: #94a3b8; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+    <!-- 1. 欢迎页 -->
+    <div id="landing-page">
+        <div class="landing-card">
+            <h1>📚 欢迎来到智慧图书馆</h1>
+            <p>我是您的专属 AI 图书助理，随时为您查书、借书、推荐好书。</p>
+            <button class="enter-btn" onclick="enterApp()">立即进入</button>
+        </div>
+    </div>
+
+    <!-- 2. 主应用界面 -->
+    <div class="app-container" id="main-app">
+        <!-- 左侧书架 -->
+        <div class="sidebar">
+            <div class="sidebar-header">📚 馆藏书籍</div>
+            <div class="book-list" id="bookList">
+                <div style="text-align:center; color:#94a3b8; margin-top:20px;">正在加载书籍...</div>
+            </div>
+        </div>
+
+        <!-- 右侧聊天 -->
+        <div class="chat-container">
+            <div class="header">
+                <span>📚 智能助理小图</span>
+                <button class="reset-btn" onclick="resetChat()">清空对话</button>
+            </div>
+            <div class="chat-box" id="chatBox">
+                <!-- 初始提示 -->
+                <div class="message ai">
+                    <div class="avatar">🤖</div>
+                    <div class="bubble">你好！我是你的图书管理员。你可以问我，或者直接点击左侧的书籍快速查询。</div>
+                </div>
+            </div>
+            
+            <!-- 快捷提问 -->
+            <div class="quick-prompts">
+                <div class="prompt-chip" onclick="sendQuickPrompt('推荐几本科幻小说')">推荐科幻小说</div>
+                <div class="prompt-chip" onclick="sendQuickPrompt('馆里都有什么书？')">查看所有库存</div>
+                <div class="prompt-chip" onclick="sendQuickPrompt('我想借《三体》')">我要借书</div>
+            </div>
+
+            <div class="input-area">
+                <input type="text" id="userInput" placeholder="请输入问题，例如：有没有关于宇宙的书..." onkeypress="handleKeyPress(event)">
+                <button class="send-btn" id="sendBtn" onclick="sendMessage()">发送</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ⚠️ 部署上线后，这里要改成你的云端后端网址！
+       const BACKEND_URL = "https://flagman-affecting-java.ngrok-free.dev";
+        let chatHistory = [];
+
+        // 1. 进入应用动画
+        function enterApp() {
+            const landing = document.getElementById("landing-page");
+            const mainApp = document.getElementById("main-app");
+            
+            landing.style.opacity = "0";
+            setTimeout(() => {
+                landing.style.display = "none";
+                mainApp.style.display = "flex";
+                loadBooks(); // 进入后再加载书架
+            }, 500);
+        }
+
+        // 2. 加载书架
+        async function loadBooks() {
+            try {
+                const response = await fetch(BACKEND_URL + "/api/books", {
+    headers: {
+        "ngrok-skip-browser-warning": "true" // 👈 确保有这一行
+    }
+})
+                const data = await response.json();
+                const bookListDiv = document.getElementById("bookList");
+                bookListDiv.innerHTML = ""; 
+
+                data.books.forEach(book => {
+                    const isAvailable = book.status === "在架";
+                    const statusClass = isAvailable ? "status-green" : "status-red";
+                    const imgUrl = book.cover || "https://via.placeholder.com/50x70?text=Book";
+
+                    const card = document.createElement("div");
+                    card.className = "book-card";
+                    card.onclick = () => {
+                        document.getElementById("userInput").value = `有《${book.title}》吗？`;
+                        sendMessage();
+                    };
+                    
+                    card.innerHTML = `
+                        <img src="${imgUrl}" alt="${book.title}">
+                        <div class="book-info">
+                            <div class="book-title">${book.title}</div>
+                            <div class="book-author">${book.author}</div>
+                            <div class="book-status ${statusClass}">${book.status}</div>
+                        </div>
+                    `;
+                    bookListDiv.appendChild(card);
+                });
+            } catch (error) {
+                document.getElementById("bookList").innerHTML = "<div style='color:red;'>加载书架失败</div>";
+            }
+        }
+
+        // 3. 快捷提问
+        function sendQuickPrompt(text) {
+            document.getElementById("userInput").value = text;
+            sendMessage();
+        }
+
+        // 4. 回车发送
+        function handleKeyPress(event) {
+            if (event.key === "Enter") sendMessage();
+        }
+
+        // 5. 发送消息核心逻辑
+        async function sendMessage() {
+            const input = document.getElementById("userInput");
+            const sendBtn = document.getElementById("sendBtn");
+            const question = input.value.trim();
+            if (!question) return;
+
+            appendMessage("user", question, false); // 用户消息直接显示
+            input.value = "";
+            sendBtn.disabled = true;
+            sendBtn.innerText = "思考中";
+
+            // 添加一个 AI 思考的 loading 气泡
+            const loadingMsgId = appendMessage("ai", "<span class='typing-cursor'></span> 正在查阅资料...", false);
+
+            try {
+                const response = await fetch(BACKEND_URL + "/api/chat", {
+    method: "POST",
+    headers: { 
+        "Content-Type": "application/json",
+        "ngrok-skip-browser-warning": "true" // 👈 确保有这一行
+    },
+    body: JSON.stringify({ question: question, history: chatHistory })
+});
+                if (!response.ok) throw new Error("后端报错：" + response.status);
+                const data = await response.json();
+                
+                // 删除 loading 气泡
+                document.getElementById(loadingMsgId).remove();
+                
+                // 打字机效果渲染
+                typeWriterEffect("ai", data.answer);
+                
+                chatHistory.push({ role: "user", content: question });
+                chatHistory.push({ role: "assistant", content: data.answer });
+            } catch (error) {
+                document.getElementById(loadingMsgId).remove();
+                appendMessage("ai", "真实报错：" + error.message, false);
+            } finally {
+                sendBtn.disabled = false;
+                sendBtn.innerText = "发送";
+            }
+        }
+
+        // 6. 打字机效果 (逐字显示)
+        function typeWriterEffect(role, fullText) {
+            const chatBox = document.getElementById("chatBox");
+            const msgDiv = document.createElement("div");
+            msgDiv.className = `message ${role}`;
+            const avatar = "🤖";
+            msgDiv.innerHTML = `<div class="avatar">${avatar}</div><div class="bubble"></div>`;
+            chatBox.appendChild(msgDiv);
+            const bubble = msgDiv.querySelector(".bubble");
+
+            let i = 0;
+            // 为了性能，我们每次渲染一部分
+            const interval = setInterval(() => {
+                // 这里为了 Markdown 解析不崩，我们累加文本，然后重新解析
+                bubble.innerHTML = marked.parse(fullText.substring(0, i));
+                // 加上闪烁光标
+                bubble.innerHTML += "<span class='typing-cursor'></span>";
+                chatBox.scrollTop = chatBox.scrollHeight;
+                i += 3; // 每次显示3个字符，速度适中
+                
+                if (i > fullText.length) {
+                    clearInterval(interval);
+                    bubble.innerHTML = marked.parse(fullText); // 最终完整渲染
+                    chatBox.scrollTop = chatBox.scrollHeight;
+                }
+            }, 20); // 20ms 刷新一次
+        }
+
+        // 7. 添加普通消息
+        function appendMessage(role, content, isMarkdown = true) {
+            const chatBox = document.getElementById("chatBox");
+            const msgDiv = document.createElement("div");
+            msgDiv.className = `message ${role}`;
+            
+            const avatar = role === "user" ? "👤" : "🤖";
+            const renderedContent = isMarkdown ? marked.parse(content) : content;
+            
+            const msgId = "msg_" + Date.now() + Math.random().toString(36).substr(2, 5);
+            msgDiv.id = msgId;
+            msgDiv.innerHTML = `<div class="avatar">${avatar}</div><div class="bubble">${renderedContent}</div>`;
+            
+            chatBox.appendChild(msgDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+            return msgId;
+        }
+
+        // 8. 清空对话
+        function resetChat() {
+            chatHistory = [];
+            document.getElementById("chatBox").innerHTML = `
+                <div class="message ai">
+                    <div class="avatar">🤖</div>
+                    <div class="bubble">你好！我是你的图书管理员。你可以问我，或者直接点击左侧的书籍快速查询。</div>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
