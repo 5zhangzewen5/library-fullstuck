@@ -141,8 +141,10 @@
     </div>
 
     <script>
-        // ⚠️ 部署上线后，这里要改成你的云端后端网址！
-       const BACKEND_URL = "https://flagman-affecting-java.ngrok-free.dev";
+        // ⚠️⚠️⚠️ 注意：部署上线后，这里必须改成你的 Ngrok 网址！⚠️⚠️⚠️
+        // 就像这样：const BACKEND_URL = "https://flagman-affecting-java.ngrok-free.dev";
+        const BACKEND_URL = " https://flagman-affecting-java.ngrok-free.dev "; 
+        
         let chatHistory = [];
 
         // 1. 进入应用动画
@@ -161,11 +163,12 @@
         // 2. 加载书架
         async function loadBooks() {
             try {
+                // 👇 注意这里加了 ngrok 警告跳过头
                 const response = await fetch(BACKEND_URL + "/api/books", {
-    headers: {
-        "ngrok-skip-browser-warning": "true" // 👈 确保有这一行
-    }
-})
+                    headers: {
+                        "ngrok-skip-browser-warning": "true"
+                    }
+                });
                 const data = await response.json();
                 const bookListDiv = document.getElementById("bookList");
                 bookListDiv.innerHTML = ""; 
@@ -193,7 +196,7 @@
                     bookListDiv.appendChild(card);
                 });
             } catch (error) {
-                document.getElementById("bookList").innerHTML = "<div style='color:red;'>加载书架失败</div>";
+                document.getElementById("bookList").innerHTML = "<div style='color:red;'>加载书架失败，请确认后端和Ngrok开启</div>";
             }
         }
 
@@ -224,14 +227,16 @@
             const loadingMsgId = appendMessage("ai", "<span class='typing-cursor'></span> 正在查阅资料...", false);
 
             try {
+                // 👇 注意这里也加了 ngrok 警告跳过头
                 const response = await fetch(BACKEND_URL + "/api/chat", {
-    method: "POST",
-    headers: { 
-        "Content-Type": "application/json",
-        "ngrok-skip-browser-warning": "true" // 👈 确保有这一行
-    },
-    body: JSON.stringify({ question: question, history: chatHistory })
-});
+                    method: "POST",
+                    headers: { 
+                        "Content-Type": "application/json",
+                        "ngrok-skip-browser-warning": "true" 
+                    },
+                    body: JSON.stringify({ question: question, history: chatHistory })
+                });
+                
                 if (!response.ok) throw new Error("后端报错：" + response.status);
                 const data = await response.json();
                 
@@ -263,21 +268,18 @@
             const bubble = msgDiv.querySelector(".bubble");
 
             let i = 0;
-            // 为了性能，我们每次渲染一部分
             const interval = setInterval(() => {
-                // 这里为了 Markdown 解析不崩，我们累加文本，然后重新解析
                 bubble.innerHTML = marked.parse(fullText.substring(0, i));
-                // 加上闪烁光标
                 bubble.innerHTML += "<span class='typing-cursor'></span>";
                 chatBox.scrollTop = chatBox.scrollHeight;
-                i += 3; // 每次显示3个字符，速度适中
+                i += 3; // 每次显示3个字符
                 
                 if (i > fullText.length) {
                     clearInterval(interval);
                     bubble.innerHTML = marked.parse(fullText); // 最终完整渲染
                     chatBox.scrollTop = chatBox.scrollHeight;
                 }
-            }, 20); // 20ms 刷新一次
+            }, 20);
         }
 
         // 7. 添加普通消息
